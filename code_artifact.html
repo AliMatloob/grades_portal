@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بوابة الدرجات والاعتراضات | المرحلة الرابعة - الشعبة المسائية</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Tajawal & Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- SheetJS (XLSX) for Excel Export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Cairo', 'Tajawal', sans-serif;
+            background-color: #f4f7fb;
+            color: #1e293b;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-l from-slate-900 via-blue-900 to-indigo-900 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white/10 p-3 rounded-xl backdrop-blur-sm border border-white/20">
+                        <i class="fa-solid fa-graduation-cap text-2xl text-amber-300"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">بوابة الدرجات والاعتراضات</h1>
+                        <p class="text-blue-200 text-xs sm:text-sm">المرحلة الرابعة - الشعبة المسائية | التقييم التكويني من 40</p>
+                    </div>
+                </div>
+                <!-- Main Tabs -->
+                <div class="flex bg-slate-800/60 p-1 rounded-xl border border-white/10 self-start md:self-auto">
+                    <button id="tab-student" onclick="switchTab('student')" class="px-5 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2 bg-white text-blue-900 shadow">
+                        <i class="fa-solid fa-user-graduate"></i>
+                        بوابة الطالب
+                    </button>
+                    <button id="tab-teacher" onclick="switchTab('teacher')" class="px-5 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2 text-blue-100 hover:bg-white/10">
+                        <i class="fa-solid fa-chalkboard-user"></i>
+                        لوحة تحكم التدريسي
+                        <span id="pending-badge" class="hidden bg-rose-500 text-white text-xs px-2 py-0.5 rounded-full">0</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- Toast Notification Container -->
+        <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+        <!-- ==================== STUDENT PORTAL ==================== -->
+        <section id="student-section" class="fade-in space-y-6">
+            
+            <!-- Student Selection Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                    <div class="flex-grow">
+                        <label for="student-search" class="block text-sm font-bold text-slate-700 mb-2">
+                            <i class="fa-solid fa-magnifying-glass text-blue-600 ml-1"></i>
+                            ابحث واختر اسم الطالب لعرض تفاصيل الدرجات:
+                        </label>
+                        <div class="relative">
+                            <input type="text" id="student-search" placeholder="اكتب جزءاً من اسم الطالب للتصفية السريعة..." 
+                                oninput="filterStudentDropdown()"
+                                class="w-full px-4 py-2.5 pr-10 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition mb-2 text-sm">
+                            <i class="fa-solid fa-filter absolute left-3 top-3 text-slate-400"></i>
+                        </div>
+                        <select id="student-select" onchange="selectStudent(this.value)" 
+                            class="w-full px-4 py-3 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none font-semibold text-slate-800 cursor-pointer">
+                            <option value="">-- اختر اسم الطالب من القائمة (51 طالباً) --</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Empty State when no student selected -->
+            <div id="student-empty-state" class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+                <div class="w-20 h-20 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+                    <i class="fa-solid fa-id-card"></i>
+                </div>
+                <h2 class="text-xl font-bold text-slate-700 mb-2">مرحباً بك في بوابة عرض الدرجات</h2>
+                <p class="text-slate-500 max-w-md mx-auto">الرجاء اختيار اسمك من القائمة المنسدلة أعلاه للاطلاع على تفاصيل درجات الجانب العملي، الكوزات النظرية، التقرير، والمد النظري، أو لتقديم اعتراض.</p>
+            </div>
+
+            <!-- Student Details Content -->
+            <div id="student-details" class="hidden space-y-6 fade-in">
+                
+                <!-- Student Header Banner -->
+                <div class="bg-gradient-to-l from-blue-700 to-indigo-800 rounded-2xl p-6 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <span class="text-xs bg-white/20 px-3 py-1 rounded-full font-semibold">تسلسل: <span id="st-id">-</span></span>
+                        <h2 id="st-name" class="text-2xl sm:text-3xl font-extrabold mt-2">-</h2>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl p-4 text-center min-w-[160px]">
+                        <div class="text-xs text-blue-100 mb-1">المجموع التكويني النهائي</div>
+                        <div class="text-3xl font-extrabold"><span id="st-total">0</span> <span class="text-base font-normal text-blue-200">/ 40</span></div>
+                    </div>
+                </div>
+
+                <!-- Progress Bar & Evaluation -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-sm font-bold text-slate-700">مؤشر الأداء العام (من 40)</span>
+                        <span id="st-eval-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">-</span>
+                    </div>
+                    <div class="w-full bg-slate-200 rounded-full h-3.5 overflow-hidden">
+                        <div id="st-progress-bar" class="h-3.5 rounded-full transition-all duration-700 bg-blue-600" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Grades Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                    
+                    <!-- Practical Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-sm font-bold text-slate-600">الجانب العملي</span>
+                                <span class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-flask"></i>
+                                </span>
+                            </div>
+                            <div class="text-3xl font-extrabold text-slate-800 mb-3">
+                                <span id="st-prac-total">-</span> <span class="text-sm font-normal text-slate-400">/ 20</span>
+                            </div>
+                        </div>
+                        <div class="border-t border-slate-100 pt-3 space-y-1.5 text-sm">
+                            <div class="flex justify-between text-slate-600">
+                                <span>المد العملي (10):</span>
+                                <span id="st-med-prac" class="font-bold text-slate-800">-</span>
+                            </div>
+                            <div class="flex justify-between text-slate-600">
+                                <span>الكوز العملي الثاني (10):</span>
+                                <span id="st-q2-prac" class="font-bold text-slate-800">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Theoretical Quizzes Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition md:col-span-2 lg:col-span-1">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-sm font-bold text-slate-600">أعلى درجتين كوزات</span>
+                                <span class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-list-check"></i>
+                                </span>
+                            </div>
+                            <div class="text-3xl font-extrabold text-slate-800 mb-3">
+                                <span id="st-best2">-</span> <span class="text-sm font-normal text-slate-400">/ 10</span>
+                            </div>
+                        </div>
+                        <div class="border-t border-slate-100 pt-3 space-y-1.5 text-sm">
+                            <div class="flex justify-between text-slate-600">
+                                <span>الكوز الأول (5):</span>
+                                <span id="st-q1-theo" class="font-bold text-slate-800">-</span>
+                            </div>
+                            <div class="flex justify-between text-slate-600">
+                                <span>الكوز الثاني (5):</span>
+                                <span id="st-q2-theo" class="font-bold text-slate-800">-</span>
+                            </div>
+                            <div class="flex justify-between text-slate-600">
+                                <span>الكوز الثالث (5):</span>
+                                <span id="st-q3-theo" class="font-bold text-slate-800">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Report Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-sm font-bold text-slate-600">درجة التقرير</span>
+                                <span class="w-9 h-9 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-file-lines"></i>
+                                </span>
+                            </div>
+                            <div class="text-3xl font-extrabold text-slate-800">
+                                <span id="st-report">-</span> <span class="text-sm font-normal text-slate-400">/ 10</span>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-4 border-t border-slate-100 pt-3">تقييم التقرير الفصلي المقدم من الطالب.</p>
+                    </div>
+
+                    <!-- Mid Theo Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-sm font-bold text-slate-600">درجة المد النظري</span>
+                                <span class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-book-open"></i>
+                                </span>
+                            </div>
+                            <div class="text-3xl font-extrabold text-slate-800">
+                                <span id="st-med-theo">-</span> <span class="text-sm font-normal text-slate-400">/ 10</span>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-4 border-t border-slate-100 pt-3">امتحان نصف الفصل النظري.</p>
+                    </div>
+                </div>
+
+                <!-- Special Note for Best 2 Quizzes -->
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3 text-amber-900">
+                    <i class="fa-solid fa-circle-info text-amber-600 text-xl mt-0.5"></i>
+                    <div>
+                        <h4 class="font-bold text-sm">ملاحظة: تم أخذ أعلى درجتين من أصل 3 كوزات تلقائياً</h4>
+                        <p class="text-xs text-amber-800 mt-0.5">يقوم النظام باحتساب مجموع أعلى درجتين فقط من الكوزات النظرية الثلاثة (من 10 درجات) وإضافتهما إلى المجموع التكويني النهائي.</p>
+                    </div>
+                </div>
+
+                <!-- Previous Objections for this Student -->
+                <div id="student-objections-history" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-blue-600"></i>
+                        حالة اعتراضاتك السابقة
+                    </h3>
+                    <div id="student-objections-list" class="space-y-3"></div>
+                </div>
+
+                <!-- Submit Objection Form -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <div class="border-b border-slate-100 pb-4 mb-5">
+                        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-pen-to-square text-rose-600"></i>
+                            تقديم اعتراض على الدرجة
+                        </h3>
+                        <p class="text-sm text-slate-500 mt-1">اختر القسم أو الأقسام التي تود الاعتراض عليها واكتب سبب الاعتراض ليتم مراجعتها من قِبل التدريسي.</p>
+                    </div>
+
+                    <form id="objection-form" onsubmit="submitObjection(event)" class="space-y-5">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-3">نوع الاعتراض (يمكنك اختيار أكثر من خيار):</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-blue-50 transition">
+                                    <input type="checkbox" name="obj-type" value="درجة الجانب العملي (من 20)" class="w-4 h-4 text-blue-600 rounded">
+                                    <span class="text-sm font-medium text-slate-700">درجة الجانب العملي (من 20)</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-blue-50 transition">
+                                    <input type="checkbox" name="obj-type" value="الكوز الأول النظري (من 5)" class="w-4 h-4 text-blue-600 rounded">
+                                    <span class="text-sm font-medium text-slate-700">الكوز الأول النظري (من 5)</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-blue-50 transition">
+                                    <input type="checkbox" name="obj-type" value="الكوز الثاني النظري (من 5)" class="w-4 h-4 text-blue-600 rounded">
+                                    <span class="text-sm font-medium text-slate-700">الكوز الثاني النظري (من 5)</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-blue-50 transition">
+                                    <input type="checkbox" name="obj-type" value="الكوز الثالث النظري (من 5)" class="w-4 h-4 text-blue-600 rounded">
+                                    <span class="text-sm font-medium text-slate-700">الكوز الثالث النظري (من 5)</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-blue-50 transition">
+                                    <input type="checkbox" name="obj-type" value="درجة التقرير (من 10)" class="w-4 h-4 text-blue-600 rounded">
+                                    <span class="text-sm font-medium text-slate-700">درجة التقرير (من 10)</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-blue-50 transition">
+                                    <input type="checkbox" name="obj-type" value="درجة المد النظري (من 10)" class="w-4 h-4 text-blue-600 rounded">
+                                    <span class="text-sm font-medium text-slate-700">درجة المد النظري (من 10)</span>
+                                </label>
+                                <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-blue-50 transition sm:col-span-2 lg:col-span-3">
+                                    <input type="checkbox" name="obj-type" value="خطأ في جمع الدرجات / المجموع الكلي" class="w-4 h-4 text-blue-600 rounded">
+                                    <span class="text-sm font-medium text-slate-700">خطأ في جمع الدرجات / المجموع الكلي</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="obj-note" class="block text-sm font-bold text-slate-700 mb-2">ملاحظة أو سبب الاعتراض:</label>
+                            <textarea id="obj-note" rows="3" placeholder="اكتب تفاصيل اعتراضك هنا بوضوح (مثال: تم تسليم التقرير ولم تدرج الدرجة، أو أرجو مراجعة ورقة الكوز الثاني)..."
+                                class="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"></textarea>
+                        </div>
+
+                        <div class="flex justify-end">
+                            <button type="submit" class="px-6 py-3 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition flex items-center gap-2">
+                                <i class="fa-solid fa-paper-plane"></i>
+                                إرسال الاعتراض
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ==================== TEACHER DASHBOARD ==================== -->
+        <section id="teacher-section" class="hidden fade-in space-y-6">
+            
+            <!-- Password Gate -->
+            <div id="teacher-login" class="max-w-md mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center mt-8">
+                <div class="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <h2 class="text-xl font-bold text-slate-800 mb-2">دخول لوحة تحكم التدريسي</h2>
+                <p class="text-sm text-slate-500 mb-6">الرجاء إدخال كلمة المرور للمتابعة وإدارة الاعتراضات والدرجات.</p>
+                <form onsubmit="loginTeacher(event)" class="space-y-4">
+                    <input type="password" id="teacher-password" placeholder="كلمة المرور" required
+                        class="w-full px-4 py-3 border border-slate-300 rounded-xl text-center tracking-widest focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <p class="text-xs text-slate-400">تلميح للتوضيح: كلمة المرور هي <span class="font-bold text-slate-600">1234</span></p>
+                    <button type="submit" class="w-full py-3 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded-xl shadow transition">
+                        دخول إلى لوحة التحكم
+                    </button>
+                </form>
+            </div>
+
+            <!-- Actual Teacher Dashboard Content -->
+            <div id="teacher-dashboard" class="hidden space-y-6">
+                
+                <!-- Top Action Bar -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">لوحة تحكم التدريسي</h2>
+                        <p class="text-sm text-slate-500">إدارة الاعتراضات وتعديل الدرجات وتصدير الملف النهائي</p>
+                    </div>
+                    <div class="flex flex-wrap gap-3">
+                        <button onclick="openAllStudentsView()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-sm transition flex items-center gap-2">
+                            <i class="fa-solid fa-users"></i>
+                            عرض / تعديل جميع درجات الطلاب
+                        </button>
+                        <button onclick="exportToExcel()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow transition flex items-center gap-2">
+                            <i class="fa-solid fa-file-excel"></i>
+                            تنزيل الدرجات النهائية (Excel)
+                        </button>
+                        <button onclick="logoutTeacher()" class="px-3 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-xl text-sm transition" title="تسجيل الخروج">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Stats Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <div class="text-xs font-bold text-slate-500 mb-1">إجمالي الطلاب</div>
+                        <div class="text-2xl font-extrabold text-slate-800" id="stat-total-students">51</div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <div class="text-xs font-bold text-slate-500 mb-1">إجمالي الاعتراضات الواردة</div>
+                        <div class="text-2xl font-extrabold text-blue-600" id="stat-total-obj">0</div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <div class="text-xs font-bold text-slate-500 mb-1">قيد المراجعة</div>
+                        <div class="text-2xl font-extrabold text-amber-600" id="stat-pending-obj">0</div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <div class="text-xs font-bold text-slate-500 mb-1">تمت معالجتها</div>
+                        <div class="text-2xl font-extrabold text-emerald-600" id="stat-resolved-obj">0</div>
+                    </div>
+                </div>
+
+                <!-- Objections Table -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-inbox text-blue-600"></i>
+                            جدول الاعتراضات الواردة
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-right">
+                            <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                                <tr>
+                                    <th class="px-4 py-3">#</th>
+                                    <th class="px-4 py-3">اسم الطالب</th>
+                                    <th class="px-4 py-3">الأقسام المعترض عليها</th>
+                                    <th class="px-4 py-3">ملاحظة الطالب</th>
+                                    <th class="px-4 py-3">الحالة الحالية</th>
+                                    <th class="px-4 py-3 text-center">الإجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody id="objections-tbody" class="divide-y divide-slate-100">
+                                <!-- Filled by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="no-objections-msg" class="p-10 text-center text-slate-400">
+                        <i class="fa-regular fa-folder-open text-3xl mb-2"></i>
+                        <p>لا توجد اعتراضات مقدمة حتى الآن.</p>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 mt-auto">
+        نظام إدارة الدرجات والاعتراضات - المرحلة الرابعة (الشعبة المسائية) &copy; 2026 | يتم حفظ جميع التعديلات والاعتراضات محلياً في المتصفح.
+    </footer>
+
+    <!-- ==================== MODAL: Review Objection & Edit Grades ==================== -->
+    <div id="edit-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto fade-in">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800" id="modal-title">مراجعة وتعديل درجة الطالب</h3>
+                    <p class="text-xs text-slate-500" id="modal-student-name">-</p>
+                </div>
+                <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <form id="edit-grade-form" onsubmit="saveGradeChanges(event)" class="p-6 space-y-5">
+                <input type="hidden" id="edit-student-id">
+                <input type="hidden" id="edit-objection-id">
+
+                <!-- Objection Context Box (only shown when reviewing an objection) -->
+                <div id="modal-obj-context" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm space-y-1">
+                    <div class="font-bold text-amber-900">تفاصيل اعتراض الطالب:</div>
+                    <div class="text-amber-800"><span class="font-semibold">الأقسام:</span> <span id="ctx-types"></span></div>
+                    <div class="text-amber-800"><span class="font-semibold">الملاحظة:</span> <span id="ctx-note"></span></div>
+                </div>
+
+                <!-- Grade Inputs -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">المد العملي (من 10)</label>
+                        <input type="number" step="0.25" min="0" max="10" id="inp-medPrac" oninput="recalcModalTotals()"
+                            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">الكوز العملي الثاني (من 10)</label>
+                        <input type="number" step="0.25" min="0" max="10" id="inp-q2Prac" oninput="recalcModalTotals()"
+                            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">الكوز الأول النظري (من 5)</label>
+                        <input type="number" step="0.25" min="0" max="5" id="inp-q1Theo" oninput="recalcModalTotals()"
+                            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">الكوز الثاني النظري (من 5)</label>
+                        <input type="number" step="0.25" min="0" max="5" id="inp-q2Theo" oninput="recalcModalTotals()"
+                            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">الكوز الثالث النظري (من 5)</label>
+                        <input type="number" step="0.25" min="0" max="5" id="inp-q3Theo" oninput="recalcModalTotals()"
+                            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">درجة التقرير (من 10)</label>
+                        <input type="number" step="0.25" min="0" max="10" id="inp-report" oninput="recalcModalTotals()"
+                            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-600 mb-1">درجة المد النظري (من 10)</label>
+                        <input type="number" step="0.25" min="0" max="10" id="inp-medTheo" oninput="recalcModalTotals()"
+                            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- Live Calculated Summary -->
+                <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 grid grid-cols-3 gap-2 text-center">
+                    <div>
+                        <div class="text-xs text-blue-700">مجموع العملي (20)</div>
+                        <div class="text-lg font-extrabold text-blue-900" id="calc-prac">0</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-blue-700">أعلى درجتين (10)</div>
+                        <div class="text-lg font-extrabold text-blue-900" id="calc-best2">0</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-blue-700">المجموع التكويني (40)</div>
+                        <div class="text-lg font-extrabold text-emerald-700" id="calc-total">0</div>
+                    </div>
+                </div>
+
+                <!-- Objection Decision (only shown when reviewing an objection) -->
+                <div id="modal-obj-decision" class="hidden space-y-3 border-t border-slate-100 pt-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">قرار الاعتراض:</label>
+                        <select id="inp-obj-status" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="تم تعديل الدرجة">تم تعديل الدرجة</option>
+                            <option value="مطابقة (لا يوجد خطأ)">مطابقة (لا يوجد خطأ)</option>
+                            <option value="قيد المراجعة">قيد المراجعة</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">رد / ملاحظة التدريسي للطالب (اختياري):</label>
+                        <textarea id="inp-obj-reply" rows="2" placeholder="اكتب توضيحاً للطالب حول نتيجة المراجعة..."
+                            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeEditModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm transition">
+                        إلغاء
+                    </button>
+                    <button type="submit" class="px-6 py-2.5 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl text-sm shadow transition flex items-center gap-2">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        حفظ التعديلات
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: All Students List ==================== -->
+    <div id="all-students-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[90vh] flex flex-col fade-in">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-800">قائمة جميع الطلاب (51 طالباً)</h3>
+                <button onclick="closeAllStudentsModal()" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-4 border-b border-slate-100">
+                <input type="text" id="all-students-search" oninput="renderAllStudentsTable()" placeholder="ابحث باسم الطالب..."
+                    class="w-full px-4 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="overflow-y-auto flex-grow">
+                <table class="w-full text-sm text-right">
+                    <thead class="bg-slate-50 text-slate-600 font-bold sticky top-0 border-b border-slate-200">
+                        <tr>
+                            <th class="px-4 py-3">ت</th>
+                            <th class="px-4 py-3">اسم الطالب</th>
+                            <th class="px-4 py-3">العملي (20)</th>
+                            <th class="px-4 py-3">أعلى 2 كوز (10)</th>
+                            <th class="px-4 py-3">التقرير (10)</th>
+                            <th class="px-4 py-3">المد النظري (10)</th>
+                            <th class="px-4 py-3">المجموع (40)</th>
+                            <th class="px-4 py-3 text-center">تعديل</th>
+                        </tr>
+                    </thead>
+                    <tbody id="all-students-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Actual initial data for the 51 students
+        const INITIAL_STUDENTS = [
+            {"id": 1, "name": "ابراهيم حسين جبر حمود", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 2, "name": "احمد حيدر حسين مزعل الخفاجي", "medPrac": 9.0, "q2Prac": 6.0, "pracTotal": 15.0, "medTheo": 10.0, "q1Theo": 3.0, "q2Theo": 4.5, "q3Theo": 3.0, "best2": 7.5, "report": 6.0, "total": 28.5},
+            {"id": 3, "name": "احمد عايد عبدالزهراء ادريس الصلخي", "medPrac": 9.0, "q2Prac": 3.0, "pracTotal": 12.0, "medTheo": 7.0, "q1Theo": 1.5, "q2Theo": 3.75, "q3Theo": 1.0, "best2": 5.25, "report": 6.0, "total": 23.25},
+            {"id": 4, "name": "احمد هشام حميد اكشيش الزبيدي", "medPrac": 10.0, "q2Prac": 8.0, "pracTotal": 18.0, "medTheo": 9.0, "q1Theo": 4.0, "q2Theo": null, "q3Theo": 2.5, "best2": 6.5, "report": 8.0, "total": 32.5},
+            {"id": 5, "name": "امير فلاح علي", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 6, "name": "امير محمد حمزه دواح الوطيفي", "medPrac": null, "q2Prac": 7.0, "pracTotal": 7.0, "medTheo": 9.0, "q1Theo": 3.5, "q2Theo": 4.75, "q3Theo": 3.5, "best2": 8.25, "report": 5.0, "total": 20.25},
+            {"id": 7, "name": "باقر رحمن ناهي عبد العميري", "medPrac": 10.0, "q2Prac": 9.0, "pracTotal": 19.0, "medTheo": 9.0, "q1Theo": 4.5, "q2Theo": 5.0, "q3Theo": 3.0, "best2": 9.5, "report": 8.0, "total": 36.5},
+            {"id": 8, "name": "بان حيدر عاجل حسن الكريطي", "medPrac": 5.0, "q2Prac": 8.0, "pracTotal": 13.0, "medTheo": 5.0, "q1Theo": 4.0, "q2Theo": null, "q3Theo": 1.0, "best2": 5.0, "report": 7.0, "total": 25.0},
+            {"id": 9, "name": "جعفر راسم محمد كاظم القرعاوي", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 10, "name": "حسن علي حسن صالح أبو حميد", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 11, "name": "حسين امير صالح مهدي حسين", "medPrac": 7.0, "q2Prac": 7.0, "pracTotal": 14.0, "medTheo": 6.0, "q1Theo": 3.5, "q2Theo": null, "q3Theo": 2.5, "best2": 6.0, "report": 8.0, "total": 28.0},
+            {"id": 12, "name": "حسين علي سعد عبدعلي الحلو", "medPrac": 10.0, "q2Prac": 10.0, "pracTotal": 20.0, "medTheo": 10.0, "q1Theo": 2.0, "q2Theo": null, "q3Theo": 3.0, "best2": 5.0, "report": 10.0, "total": 35.0},
+            {"id": 13, "name": "حسين فاضل محمد بطران", "medPrac": 7.0, "q2Prac": 4.0, "pracTotal": 11.0, "medTheo": 7.0, "q1Theo": 2.0, "q2Theo": 4.5, "q3Theo": 2.5, "best2": 7.0, "report": 8.0, "total": 26.0},
+            {"id": 14, "name": "حيدر سليم جابر علوان العارضي", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 15, "name": "حيدر علي حسان عبدزيد عمشان", "medPrac": 7.0, "q2Prac": 8.0, "pracTotal": 15.0, "medTheo": 7.0, "q1Theo": 4.0, "q2Theo": 4.0, "q3Theo": null, "best2": 8.0, "report": 5.0, "total": 28.0},
+            {"id": 16, "name": "حيدر عيدان رشيد داغر المالكي", "medPrac": 5.0, "q2Prac": 5.0, "pracTotal": 10.0, "medTheo": 8.0, "q1Theo": 2.5, "q2Theo": 2.75, "q3Theo": 3.0, "best2": 5.75, "report": 8.0, "total": 23.75},
+            {"id": 17, "name": "رافد كميل مزهر محسن الجنابي", "medPrac": 5.0, "q2Prac": 5.0, "pracTotal": 10.0, "medTheo": 3.0, "q1Theo": 2.5, "q2Theo": 3.0, "q3Theo": 2.0, "best2": 5.5, "report": 8.0, "total": 23.5},
+            {"id": 18, "name": "رند مجيد محمود حسن البو عبدالله", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 19, "name": "ريام احسان علي", "medPrac": 7.0, "q2Prac": 7.0, "pracTotal": 14.0, "medTheo": 5.0, "q1Theo": 3.5, "q2Theo": 4.0, "q3Theo": 1.5, "best2": 7.5, "report": 7.0, "total": 28.5},
+            {"id": 20, "name": "زهراء ربيح حسن حنون", "medPrac": 7.0, "q2Prac": 8.0, "pracTotal": 15.0, "medTheo": 10.0, "q1Theo": 4.0, "q2Theo": 4.75, "q3Theo": 1.5, "best2": 8.75, "report": 5.0, "total": 28.75},
+            {"id": 21, "name": "زهراء كريم عبدالحسن خلف الجبوري", "medPrac": 4.0, "q2Prac": 9.0, "pracTotal": 13.0, "medTheo": 9.0, "q1Theo": 4.5, "q2Theo": 3.25, "q3Theo": 2.0, "best2": 7.75, "report": 7.0, "total": 27.75},
+            {"id": 22, "name": "زين العابدين غسان حسين راشد الحاج عبيد", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 23, "name": "سكينه هاني سعدون مهدي الجمعة", "medPrac": 5.0, "q2Prac": 8.0, "pracTotal": 13.0, "medTheo": 9.0, "q1Theo": 4.0, "q2Theo": 2.25, "q3Theo": 2.0, "best2": 6.25, "report": 7.0, "total": 26.25},
+            {"id": 24, "name": "ضرغام احمد جعفر حسين البحراني", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 25, "name": "طه ياسين طه حبي الشيرازي", "medPrac": 10.0, "q2Prac": 6.0, "pracTotal": 16.0, "medTheo": 5.0, "q1Theo": 3.0, "q2Theo": 3.75, "q3Theo": 2.5, "best2": 6.75, "report": 9.0, "total": 31.75},
+            {"id": 26, "name": "عبدالله حسين فالح مهدي المحمد", "medPrac": 9.0, "q2Prac": 8.0, "pracTotal": 17.0, "medTheo": 7.0, "q1Theo": 4.0, "q2Theo": 4.5, "q3Theo": 3.0, "best2": 8.5, "report": 7.0, "total": 32.5},
+            {"id": 27, "name": "عبدالله ظافر جاسم محي الخفاجي", "medPrac": 7.0, "q2Prac": 9.0, "pracTotal": 16.0, "medTheo": 7.0, "q1Theo": 4.5, "q2Theo": 4.0, "q3Theo": 1.5, "best2": 8.5, "report": 6.0, "total": 30.5},
+            {"id": 28, "name": "علي رياض جاسم عباس المنصوري", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 29, "name": "علي سليم ناجي عبدالله ال يوسف", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 30, "name": "علي فلاح حسن عبد الحسناوي", "medPrac": 9.0, "q2Prac": 3.0, "pracTotal": 12.0, "medTheo": null, "q1Theo": 1.5, "q2Theo": 3.5, "q3Theo": 2.0, "best2": 5.5, "report": 9.0, "total": 26.5},
+            {"id": 31, "name": "علي محمد عبدالحمزه محسن", "medPrac": 7.0, "q2Prac": 8.0, "pracTotal": 15.0, "medTheo": 6.0, "q1Theo": 4.0, "q2Theo": 4.0, "q3Theo": 2.5, "best2": 8.0, "report": 6.0, "total": 29.0},
+            {"id": 32, "name": "غدير ماجد محمد سعد الحداد", "medPrac": 4.0, "q2Prac": 10.0, "pracTotal": 14.0, "medTheo": 10.0, "q1Theo": 5.0, "q2Theo": 4.25, "q3Theo": 4.5, "best2": 9.5, "report": 7.0, "total": 30.5},
+            {"id": 33, "name": "فاطمه وهاب ابراهيم هدوان الخفاجي", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 34, "name": "ليث قاسم حسين محمد", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 35, "name": "محمد حسنين فلاح مجيد", "medPrac": 10.0, "q2Prac": 8.0, "pracTotal": 18.0, "medTheo": 10.0, "q1Theo": 4.0, "q2Theo": null, "q3Theo": 4.0, "best2": 8.0, "report": 8.0, "total": 34.0},
+            {"id": 36, "name": "محمد سنان فاضل عبدالواحد احمد", "medPrac": 10.0, "q2Prac": 3.0, "pracTotal": 13.0, "medTheo": 6.0, "q1Theo": 1.5, "q2Theo": 1.75, "q3Theo": 1.5, "best2": 3.25, "report": 6.0, "total": 22.25},
+            {"id": 37, "name": "محمد علي كاظم راضي الشريفي", "medPrac": 10.0, "q2Prac": 8.0, "pracTotal": 18.0, "medTheo": 8.0, "q1Theo": 4.0, "q2Theo": 5.0, "q3Theo": 0.5, "best2": 9.0, "report": 7.0, "total": 34.0},
+            {"id": 38, "name": "محمد كمال كامل ناصر البو شيخ عبدالله", "medPrac": null, "q2Prac": null, "pracTotal": null, "medTheo": null, "q1Theo": null, "q2Theo": null, "q3Theo": null, "best2": null, "report": null, "total": 0.0},
+            {"id": 39, "name": "مرتضى حسن حسين عبس البوجاسم", "medPrac": 10.0, "q2Prac": 3.0, "pracTotal": 13.0, "medTheo": 3.0, "q1Theo": 0.5, "q2Theo": 2.0, "q3Theo": 3.5, "best2": 5.5, "report": 5.0, "total": 23.5},
+            {"id": 40, "name": "مرتضى محمود عبدالحسن فاضل الجنابي", "medPrac": 7.0, "q2Prac": 7.0, "pracTotal": 14.0, "medTheo": 5.0, "q1Theo": 3.5, "q2Theo": 3.25, "q3Theo": 1.5, "best2": 6.75, "report": 6.0, "total": 26.75},
+            {"id": 41, "name": "مريم عباس جاسم محمد الثروان", "medPrac": 5.0, "q2Prac": 3.0, "pracTotal": 8.0, "medTheo": 8.0, "q1Theo": null, "q2Theo": 3.5, "q3Theo": 3.0, "best2": 6.5, "report": 6.0, "total": 20.5},
+            {"id": 42, "name": "مصطفى حكيم وهاب", "medPrac": null, "q2Prac": 8.0, "pracTotal": 8.0, "medTheo": 5.0, "q1Theo": null, "q2Theo": 4.5, "q3Theo": null, "best2": 4.5, "report": 5.0, "total": 17.5},
+            {"id": 43, "name": "مصطفى هادي عباس كاظم المعموري", "medPrac": 10.0, "q2Prac": 4.0, "pracTotal": 14.0, "medTheo": 7.0, "q1Theo": 2.0, "q2Theo": 4.5, "q3Theo": 3.5, "best2": 8.0, "report": 10.0, "total": 32.0},
+            {"id": 44, "name": "مهدي منتظر محمدمصدق عبدالامير وتوت", "medPrac": 10.0, "q2Prac": 6.0, "pracTotal": 16.0, "medTheo": 8.0, "q1Theo": 3.0, "q2Theo": null, "q3Theo": 3.0, "best2": 6.0, "report": 9.0, "total": 31.0},
+            {"id": 45, "name": "نور الهدى علي كاطع", "medPrac": 5.0, "q2Prac": 9.0, "pracTotal": 14.0, "medTheo": 9.0, "q1Theo": 4.5, "q2Theo": 2.25, "q3Theo": 2.0, "best2": 6.75, "report": 7.0, "total": 27.75},
+            {"id": 46, "name": "هديل صالح هادي", "medPrac": 5.0, "q2Prac": 4.0, "pracTotal": 9.0, "medTheo": 4.0, "q1Theo": 1.0, "q2Theo": 5.0, "q3Theo": 1.5, "best2": 6.5, "report": 9.0, "total": 24.5},
+            {"id": 47, "name": "يحيى محمد جواد", "medPrac": 10.0, "q2Prac": 7.0, "pracTotal": 17.0, "medTheo": 10.0, "q1Theo": 3.5, "q2Theo": 5.0, "q3Theo": 2.5, "best2": 8.5, "report": 8.0, "total": 33.5},
+            {"id": 48, "name": "علي فراس فاضل", "medPrac": 10.0, "q2Prac": 5.0, "pracTotal": 15.0, "medTheo": 9.0, "q1Theo": 1.5, "q2Theo": 5.0, "q3Theo": null, "best2": 6.5, "report": 7.0, "total": 28.5},
+            {"id": 49, "name": "صفا حيدر كاظم", "medPrac": 10.0, "q2Prac": 7.0, "pracTotal": 17.0, "medTheo": 4.0, "q1Theo": 0.5, "q2Theo": 3.75, "q3Theo": 1.5, "best2": 5.25, "report": 8.0, "total": 30.25},
+            {"id": 50, "name": "ياسر عامر نوري", "medPrac": 10.0, "q2Prac": 9.0, "pracTotal": 19.0, "medTheo": 10.0, "q1Theo": 4.5, "q2Theo": 4.75, "q3Theo": null, "best2": 9.25, "report": null, "total": 28.25},
+            {"id": 51, "name": "حيدر عليوي جاسم حسون", "medPrac": null, "q2Prac": 8.0, "pracTotal": 8.0, "medTheo": 8.0, "q1Theo": null, "q2Theo": 4.0, "q3Theo": null, "best2": 4.0, "report": 7.0, "total": 19.0}
+        ];
+
+        const STORAGE_STUDENTS_KEY = 'stage4_evening_students_v1';
+        const STORAGE_OBJECTIONS_KEY = 'stage4_evening_objections_v1';
+
+        let students = [];
+        let objections = [];
+        let currentStudentId = null;
+        let isTeacherLoggedIn = false;
+
+        // Initialize Data from LocalStorage
+        function initApp() {
+            try {
+                const savedStudents = localStorage.getItem(STORAGE_STUDENTS_KEY);
+                students = savedStudents ? JSON.parse(savedStudents) : JSON.parse(JSON.stringify(INITIAL_STUDENTS));
+                const savedObj = localStorage.getItem(STORAGE_OBJECTIONS_KEY);
+                objections = savedObj ? JSON.parse(savedObj) : [];
+            } catch (e) {
+                students = JSON.parse(JSON.stringify(INITIAL_STUDENTS));
+                objections = [];
+            }
+            populateStudentDropdown(students);
+            updatePendingBadge();
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_STUDENTS_KEY, JSON.stringify(students));
+                localStorage.setItem(STORAGE_OBJECTIONS_KEY, JSON.stringify(objections));
+            } catch (e) {
+                console.error("Failed to save to localStorage", e);
+            }
+            updatePendingBadge();
+        }
+
+        // Format nullable score
+        function fmt(val) {
+            return (val === null || val === undefined || val === '') ? 'غير مسجلة' : val;
+        }
+
+        // Show Toast Notification
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bg = type === 'success' ? 'bg-emerald-600' : (type === 'error' ? 'bg-rose-600' : 'bg-blue-600');
+            toast.className = `${bg} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-bold flex items-center gap-2 fade-in`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation'}"></i> <span>${msg}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Switch Tabs
+        function switchTab(tab) {
+            const stSec = document.getElementById('student-section');
+            const teSec = document.getElementById('teacher-section');
+            const stTab = document.getElementById('tab-student');
+            const teTab = document.getElementById('tab-teacher');
+
+            if (tab === 'student') {
+                stSec.classList.remove('hidden');
+                teSec.classList.add('hidden');
+                stTab.className = "px-5 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2 bg-white text-blue-900 shadow";
+                teTab.className = "px-5 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2 text-blue-100 hover:bg-white/10";
+                if (currentStudentId) selectStudent(currentStudentId);
+            } else {
+                stSec.classList.add('hidden');
+                teSec.classList.remove('hidden');
+                teTab.className = "px-5 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2 bg-white text-blue-900 shadow";
+                stTab.className = "px-5 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2 text-blue-100 hover:bg-white/10";
+                if (isTeacherLoggedIn) renderTeacherDashboard();
+            }
+        }
+
+        // Populate Student Dropdown
+        function populateStudentDropdown(list) {
+            const select = document.getElementById('student-select');
+            const currentVal = select.value;
+            select.innerHTML = `<option value="">-- اختر اسم الطالب من القائمة (${list.length} طالباً) --</option>`;
+            list.forEach(st => {
+                const opt = document.createElement('option');
+                opt.value = st.id;
+                opt.textContent = `${st.id} - ${st.name}`;
+                select.appendChild(opt);
+            });
+            if (currentVal && list.some(s => String(s.id) === String(currentVal))) {
+                select.value = currentVal;
+            }
+        }
+
+        function filterStudentDropdown() {
+            const q = document.getElementById('student-search').value.trim().toLowerCase();
+            const filtered = students.filter(s => s.name.toLowerCase().includes(q) || String(s.id).includes(q));
+            populateStudentDropdown(filtered);
+        }
+
+        // Select Student & Render Details
+        function selectStudent(id) {
+            const emptyState = document.getElementById('student-empty-state');
+            const details = document.getElementById('student-details');
+
+            if (!id) {
+                currentStudentId = null;
+                emptyState.classList.remove('hidden');
+                details.classList.add('hidden');
+                return;
+            }
+
+            const st = students.find(s => s.id === Number(id));
+            if (!st) return;
+
+            currentStudentId = st.id;
+            emptyState.classList.add('hidden');
+            details.classList.remove('hidden');
+
+            document.getElementById('st-id').textContent = st.id;
+            document.getElementById('st-name').textContent = st.name;
+            document.getElementById('st-total').textContent = st.total ?? 0;
+
+            document.getElementById('st-prac-total').textContent = fmt(st.pracTotal);
+            document.getElementById('st-med-prac').textContent = fmt(st.medPrac);
+            document.getElementById('st-q2-prac').textContent = fmt(st.q2Prac);
+
+            document.getElementById('st-best2').textContent = fmt(st.best2);
+            document.getElementById('st-q1-theo').textContent = fmt(st.q1Theo);
+            document.getElementById('st-q2-theo').textContent = fmt(st.q2Theo);
+            document.getElementById('st-q3-theo').textContent = fmt(st.q3Theo);
+
+            document.getElementById('st-report').textContent = fmt(st.report);
+            document.getElementById('st-med-theo').textContent = fmt(st.medTheo);
+
+            // Progress Bar & Evaluation
+            const pct = Math.min(100, Math.max(0, ((st.total || 0) / 40) * 100));
+            const bar = document.getElementById('st-progress-bar');
+            const badge = document.getElementById('st-eval-badge');
+            bar.style.width = `${pct}%`;
+
+            if (st.total >= 32) {
+                bar.className = "h-3.5 rounded-full transition-all duration-700 bg-emerald-500";
+                badge.className = "text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800";
+                badge.textContent = "أداء ممتاز";
+            } else if (st.total >= 26) {
+                bar.className = "h-3.5 rounded-full transition-all duration-700 bg-blue-600";
+                badge.className = "text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-800";
+                badge.textContent = "أداء جيد جداً";
+            } else if (st.total >= 20) {
+                bar.className = "h-3.5 rounded-full transition-all duration-700 bg-amber-500";
+                badge.className = "text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800";
+                badge.textContent = "أداء متوسط / جيد";
+            } else {
+                bar.className = "h-3.5 rounded-full transition-all duration-700 bg-rose-500";
+                badge.className = "text-xs font-bold px-3 py-1 rounded-full bg-rose-100 text-rose-800";
+                badge.textContent = st.total === 0 ? "لا توجد درجات مسجلة" : "يحتاج إلى مراجعة / متابعة";
+            }
+
+            // Render Student's Previous Objections
+            renderStudentObjections(st.id);
+        }
+
+        function renderStudentObjections(studentId) {
+            const container = document.getElementById('student-objections-history');
+            const listEl = document.getElementById('student-objections-list');
+            const stObjs = objections.filter(o => o.studentId === studentId).reverse();
+
+            if (stObjs.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            listEl.innerHTML = stObjs.map(o => {
+                let statusCls = "bg-amber-100 text-amber-800";
+                if (o.status === 'تم تعديل الدرجة') statusCls = "bg-emerald-100 text-emerald-800";
+                if (o.status === 'مطابقة (لا يوجد خطأ)') statusCls = "bg-slate-200 text-slate-800";
+
+                return `
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <div class="text-sm font-bold text-slate-800">${o.types.join('، ')}</div>
+                            ${o.note ? `<div class="text-xs text-slate-600"><span class="font-semibold">ملاحظتك:</span> ${o.note}</div>` : ''}
+                            ${o.teacherReply ? `<div class="text-xs text-blue-700 bg-blue-50 px-2 py-1 rounded-md inline-block mt-1"><span class="font-semibold">رد التدريسي:</span> ${o.teacherReply}</div>` : ''}
+                            <div class="text-[11px] text-slate-400">تاريخ التقديم: ${o.date}</div>
+                        </div>
+                        <span class="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap self-start sm:self-center ${statusCls}">${o.status}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Submit Objection
+        function submitObjection(e) {
+            e.preventDefault();
+            if (!currentStudentId) {
+                showToast('الرجاء اختيار اسم الطالب أولاً', 'error');
+                return;
+            }
+            const checked = Array.from(document.querySelectorAll('input[name="obj-type"]:checked')).map(c => c.value);
+            const note = document.getElementById('obj-note').value.trim();
+
+            if (checked.length === 0) {
+                showToast('الرجاء اختيار نوع واحد على الأقل للاعتراض', 'error');
+                return;
+            }
+
+            const st = students.find(s => s.id === currentStudentId);
+            const newObj = {
+                id: Date.now(),
+                studentId: st.id,
+                studentName: st.name,
+                types: checked,
+                note: note,
+                status: 'قيد المراجعة',
+                teacherReply: '',
+                date: new Date().toLocaleString('ar-IQ')
+            };
+
+            objections.push(newObj);
+            saveToStorage();
+            document.getElementById('objection-form').reset();
+            renderStudentObjections(st.id);
+            showToast('تم إرسال اعتراضك بنجاح! سيتم مراجعته من قِبل التدريسي.', 'success');
+        }
+
+        // Teacher Auth
+        function loginTeacher(e) {
+            e.preventDefault();
+            const pw = document.getElementById('teacher-password').value;
+            if (pw === '1234') {
+                isTeacherLoggedIn = true;
+                document.getElementById('teacher-login').classList.add('hidden');
+                document.getElementById('teacher-dashboard').classList.remove('hidden');
+                renderTeacherDashboard();
+                showToast('مرحباً بك في لوحة تحكم التدريسي', 'success');
+            } else {
+                showToast('كلمة المرور غير صحيحة! تلميح: 1234', 'error');
+            }
+        }
+
+        function logoutTeacher() {
+            isTeacherLoggedIn = false;
+            document.getElementById('teacher-password').value = '';
+            document.getElementById('teacher-login').classList.remove('hidden');
+            document.getElementById('teacher-dashboard').classList.add('hidden');
+        }
+
+        function updatePendingBadge() {
+            const pendingCount = objections.filter(o => o.status === 'قيد المراجعة').length;
+            const badge = document.getElementById('pending-badge');
+            if (pendingCount > 0) {
+                badge.textContent = pendingCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // Render Teacher Dashboard
+        function renderTeacherDashboard() {
+            document.getElementById('stat-total-students').textContent = students.length;
+            document.getElementById('stat-total-obj').textContent = objections.length;
+            document.getElementById('stat-pending-obj').textContent = objections.filter(o => o.status === 'قيد المراجعة').length;
+            document.getElementById('stat-resolved-obj').textContent = objections.filter(o => o.status !== 'قيد المراجعة').length;
+
+            const tbody = document.getElementById('objections-tbody');
+            const emptyMsg = document.getElementById('no-objections-msg');
+
+            if (objections.length === 0) {
+                tbody.innerHTML = '';
+                emptyMsg.classList.remove('hidden');
+                return;
+            }
+
+            emptyMsg.classList.add('hidden');
+            tbody.innerHTML = objections.slice().reverse().map((o, idx) => {
+                let statusCls = "bg-amber-100 text-amber-800";
+                if (o.status === 'تم تعديل الدرجة') statusCls = "bg-emerald-100 text-emerald-800";
+                if (o.status === 'مطابقة (لا يوجد خطأ)') statusCls = "bg-slate-200 text-slate-800";
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-4 py-3 font-semibold text-slate-500">${idx + 1}</td>
+                        <td class="px-4 py-3 font-bold text-slate-800">${o.studentName}</td>
+                        <td class="px-4 py-3 text-xs text-slate-600 max-w-xs">${o.types.join('، ')}</td>
+                        <td class="px-4 py-3 text-xs text-slate-600 max-w-xs">${o.note || '-'}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${statusCls}">${o.status}</span>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <button onclick="openEditModal(${o.studentId}, ${o.id})" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg text-xs transition whitespace-nowrap">
+                                <i class="fa-solid fa-pen-to-square ml-1"></i>
+                                مراجعة وتعديل الدرجة
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Edit Modal Logic
+        function parseNumInput(id) {
+            const v = document.getElementById(id).value;
+            if (v === '' || v === null) return null;
+            const n = parseFloat(v);
+            return isNaN(n) ? null : n;
+        }
+
+        function calcStudentGrades(medPrac, q2Prac, q1Theo, q2Theo, q3Theo, report, medTheo) {
+            const pracArr = [medPrac, q2Prac].filter(v => v !== null);
+            const pracTotal = pracArr.length > 0 ? pracArr.reduce((a, b) => a + b, 0) : null;
+
+            const quizzes = [q1Theo || 0, q2Theo || 0, q3Theo || 0].sort((a, b) => b - a);
+            const hasAnyQuiz = q1Theo !== null || q2Theo !== null || q3Theo !== null;
+            const best2 = hasAnyQuiz ? Math.round((quizzes[0] + quizzes[1]) * 100) / 100 : null;
+
+            const total = Math.round(((pracTotal || 0) + (best2 || 0) + (report || 0) + (medTheo || 0)) * 100) / 100;
+            return { pracTotal, best2, total };
+        }
+
+        function recalcModalTotals() {
+            const res = calcStudentGrades(
+                parseNumInput('inp-medPrac'),
+                parseNumInput('inp-q2Prac'),
+                parseNumInput('inp-q1Theo'),
+                parseNumInput('inp-q2Theo'),
+                parseNumInput('inp-q3Theo'),
+                parseNumInput('inp-report'),
+                parseNumInput('inp-medTheo')
+            );
+            document.getElementById('calc-prac').textContent = res.pracTotal ?? 0;
+            document.getElementById('calc-best2').textContent = res.best2 ?? 0;
+            document.getElementById('calc-total').textContent = res.total;
+        }
+
+        function openEditModal(studentId, objectionId = null) {
+            const st = students.find(s => s.id === studentId);
+            if (!st) return;
+
+            document.getElementById('edit-student-id').value = studentId;
+            document.getElementById('edit-objection-id').value = objectionId || '';
+            document.getElementById('modal-student-name').textContent = `${st.id} - ${st.name}`;
+
+            document.getElementById('inp-medPrac').value = st.medPrac ?? '';
+            document.getElementById('inp-q2Prac').value = st.q2Prac ?? '';
+            document.getElementById('inp-q1Theo').value = st.q1Theo ?? '';
+            document.getElementById('inp-q2Theo').value = st.q2Theo ?? '';
+            document.getElementById('inp-q3Theo').value = st.q3Theo ?? '';
+            document.getElementById('inp-report').value = st.report ?? '';
+            document.getElementById('inp-medTheo').value = st.medTheo ?? '';
+
+            recalcModalTotals();
+
+            const ctxBox = document.getElementById('modal-obj-context');
+            const decBox = document.getElementById('modal-obj-decision');
+            if (objectionId) {
+                const obj = objections.find(o => o.id === objectionId);
+                if (obj) {
+                    document.getElementById('modal-title').textContent = 'مراجعة الاعتراض وتعديل الدرجة';
+                    ctxBox.classList.remove('hidden');
+                    decBox.classList.remove('hidden');
+                    document.getElementById('ctx-types').textContent = obj.types.join('، ');
+                    document.getElementById('ctx-note').textContent = obj.note || 'لا توجد ملاحظة إضافية';
+                    document.getElementById('inp-obj-status').value = obj.status === 'قيد المراجعة' ? 'تم تعديل الدرجة' : obj.status;
+                    document.getElementById('inp-obj-reply').value = obj.teacherReply || '';
+                }
+            } else {
+                document.getElementById('modal-title').textContent = 'تعديل درجات الطالب مباشرة';
+                ctxBox.classList.add('hidden');
+                decBox.classList.add('hidden');
+            }
+
+            document.getElementById('edit-modal').classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+        }
+
+        function saveGradeChanges(e) {
+            e.preventDefault();
+            const studentId = Number(document.getElementById('edit-student-id').value);
+            const objIdVal = document.getElementById('edit-objection-id').value;
+            const st = students.find(s => s.id === studentId);
+            if (!st) return;
+
+            st.medPrac = parseNumInput('inp-medPrac');
+            st.q2Prac = parseNumInput('inp-q2Prac');
+            st.q1Theo = parseNumInput('inp-q1Theo');
+            st.q2Theo = parseNumInput('inp-q2Theo');
+            st.q3Theo = parseNumInput('inp-q3Theo');
+            st.report = parseNumInput('inp-report');
+            st.medTheo = parseNumInput('inp-medTheo');
+
+            const res = calcStudentGrades(st.medPrac, st.q2Prac, st.q1Theo, st.q2Theo, st.q3Theo, st.report, st.medTheo);
+            st.pracTotal = res.pracTotal;
+            st.best2 = res.best2;
+            st.total = res.total;
+
+            if (objIdVal) {
+                const obj = objections.find(o => o.id === Number(objIdVal));
+                if (obj) {
+                    obj.status = document.getElementById('inp-obj-status').value;
+                    obj.teacherReply = document.getElementById('inp-obj-reply').value.trim();
+                }
+            }
+
+            saveToStorage();
+            closeEditModal();
+            renderTeacherDashboard();
+            if (!document.getElementById('all-students-modal').classList.contains('hidden')) {
+                renderAllStudentsTable();
+            }
+            if (currentStudentId === st.id) selectStudent(st.id);
+            showToast('تم حفظ التعديلات وتحديث المجموع التكويني بنجاح', 'success');
+        }
+
+        // All Students Modal
+        function openAllStudentsView() {
+            document.getElementById('all-students-search').value = '';
+            renderAllStudentsTable();
+            document.getElementById('all-students-modal').classList.remove('hidden');
+        }
+
+        function closeAllStudentsModal() {
+            document.getElementById('all-students-modal').classList.add('hidden');
+        }
+
+        function renderAllStudentsTable() {
+            const q = document.getElementById('all-students-search').value.trim().toLowerCase();
+            const filtered = students.filter(s => s.name.toLowerCase().includes(q) || String(s.id).includes(q));
+            const tbody = document.getElementById('all-students-tbody');
+            tbody.innerHTML = filtered.map(st => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-2.5 font-semibold text-slate-500">${st.id}</td>
+                    <td class="px-4 py-2.5 font-bold text-slate-800">${st.name}</td>
+                    <td class="px-4 py-2.5">${st.pracTotal ?? '-'}</td>
+                    <td class="px-4 py-2.5">${st.best2 ?? '-'}</td>
+                    <td class="px-4 py-2.5">${st.report ?? '-'}</td>
+                    <td class="px-4 py-2.5">${st.medTheo ?? '-'}</td>
+                    <td class="px-4 py-2.5 font-extrabold text-blue-800">${st.total}</td>
+                    <td class="px-4 py-2.5 text-center">
+                        <button onclick="openEditModal(${st.id})" class="px-3 py-1 bg-slate-100 hover:bg-blue-100 hover:text-blue-700 rounded-lg text-xs font-bold transition">
+                            تعديل
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Export to Excel using SheetJS (2 Sheets)
+        function exportToExcel() {
+            if (typeof XLSX === 'undefined') {
+                showToast('مكتبة تصدير الإكسل لم يتم تحميلها بعد، تحقق من الاتصال بالإنترنت.', 'error');
+                return;
+            }
+
+            // Sheet 1: Final Grades
+            const gradesData = students.map(st => {
+                const stObjs = objections.filter(o => o.studentId === st.id);
+                const objStatus = stObjs.length > 0 ? stObjs[stObjs.length - 1].status : 'لا يوجد اعتراض';
+                return {
+                    'ت': st.id,
+                    'اسم الطالب': st.name,
+                    'المد عملي (10)': st.medPrac ?? '',
+                    'الكوز العملي (10)': st.q2Prac ?? '',
+                    'مجموع العملي (20)': st.pracTotal ?? '',
+                    'الكوز الأول (5)': st.q1Theo ?? '',
+                    'الكوز الثاني (5)': st.q2Theo ?? '',
+                    'الكوز الثالث (5)': st.q3Theo ?? '',
+                    'أعلى درجتين نظريتين (10)': st.best2 ?? '',
+                    'التقرير (10)': st.report ?? '',
+                    'المد النظري (10)': st.medTheo ?? '',
+                    'المجموع التكويني (40)': st.total,
+                    'حالة الاعتراض': objStatus
+                };
+            });
+
+            // Sheet 2: Objections Log
+            const objectionsData = objections.length > 0 ? objections.map((o, i) => ({
+                'ت': i + 1,
+                'تسلسل الطالب': o.studentId,
+                'اسم الطالب': o.studentName,
+                'الأقسام المعترض عليها': o.types.join('، '),
+                'ملاحظة الطالب': o.note || '',
+                'الحالة / القرار': o.status,
+                'رد التدريسي': o.teacherReply || '',
+                'تاريخ التقديم': o.date
+            })) : [{ 'ملاحظة': 'لا توجد اعتراضات مسجلة حتى الآن' }];
+
+            const wb = XLSX.utils.book_new();
+            const ws1 = XLSX.utils.json_to_sheet(gradesData);
+            const ws2 = XLSX.utils.json_to_sheet(objectionsData);
+
+            // Set RTL view for Excel sheets
+            ws1['!views'] = [{ rightToLeft: true }];
+            ws2['!views'] = [{ rightToLeft: true }];
+
+            XLSX.utils.book_append_sheet(wb, ws1, "الدرجات النهائية");
+            XLSX.utils.book_append_sheet(wb, ws2, "سجل الاعتراضات");
+
+            XLSX.writeFile(wb, "درجات_المرحلة_الرابعة_مسائي_النهائية.xlsx");
+            showToast('تم تصدير ملف الإكسل بنجاح!', 'success');
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
